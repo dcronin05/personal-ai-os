@@ -1,0 +1,19 @@
+services:
+  smtp-relay:
+    image: juanluisbaptiste/postfix
+    container_name: smtp-relay
+    restart: unless-stopped
+    ports:
+      - "25:25"
+    env_file:
+      - .env
+    environment:
+      - SERVER_HOSTNAME=mail.example.com
+      # Explicitly allow relaying from Tailscale (100.64.0.0/10), local docker subnets (172.16.0.0/12), and home LAN (192.168.0.0/16)
+      - SMTP_NETWORKS=100.64.0.0/10, 192.168.0.0/16, 172.16.0.0/12, 127.0.0.0/8
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true

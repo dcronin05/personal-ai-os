@@ -1,0 +1,8 @@
+mcp
+mcp[cli]
+imap_tools
+exchangelib
+google-api-python-client
+google-auth-httplib2
+google-auth-oauthlib
+pydantic

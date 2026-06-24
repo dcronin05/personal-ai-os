@@ -1,0 +1,28 @@
+version: '3.9'
+
+services:
+  evennia:
+    image: evennia/evennia:latest
+    container_name: amos-mud
+    command: evennia start -l
+    restart: unless-stopped
+    volumes:
+      - ./amos_mud:/usr/src/game
+      - /mnt/storage:/mnt/storage
+      - /home/student_user:/home/student_user
+    ports:
+      - "4000:4000"   # Telnet
+      - "4001:4001"   # Web Server (HTTP)
+      - "4002:4002"   # Webclient/WebSocket
+    environment:
+      - EVENNIA_PORT=4000
+      - EVENNIA_WEBSERVER_PORT=4001
+      - EVENNIA_WEBSOCKET_PORT=4002
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true

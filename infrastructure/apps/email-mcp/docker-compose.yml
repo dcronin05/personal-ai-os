@@ -1,0 +1,19 @@
+services:
+  email-mcp:
+    build:
+      context: .
+    container_name: email-mcp
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - MCP_TRANSPORT=sse
+    volumes:
+      - /mnt/storage/appdata/email-mcp:/data
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: proxy

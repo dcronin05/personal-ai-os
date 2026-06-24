@@ -1,0 +1,83 @@
+html, body, #root, .map-container {
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: #0f172a; /* Slate 900 */
+  font-family: 'Inter', sans-serif;
+  color: #e2e8f0;
+}
+
+.ui-panel {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  z-index: 10;
+  background: rgba(30, 41, 59, 0.65); /* Slate 800 with opacity */
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(100, 116, 139, 0.3); /* Slate 500 border */
+  border-radius: 12px;
+  padding: 20px 24px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+  min-width: 280px;
+}
+
+.ui-title {
+  margin: 0 0 4px 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #f8fafc;
+}
+
+.ui-subtitle {
+  margin: 0 0 16px 0;
+  font-size: 0.8rem;
+  font-family: 'JetBrains Mono', monospace;
+  color: #94a3b8;
+  letter-spacing: 0.1em;
+}
+
+.ui-divider {
+  height: 1px;
+  background: linear-gradient(to right, rgba(148, 163, 184, 0.4), rgba(148, 163, 184, 0));
+  margin: 16px 0;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+}
+
+.legend-color {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 12px;
+}
+
+.legend-color.hub {
+  background-color: #38bdf8; /* Blue 400 */
+  box-shadow: 0 0 8px #38bdf8;
+}
+
+.legend-color.cable {
+  background-color: #64748b; /* Slate 500 */
+  height: 3px;
+  border-radius: 2px;
+  width: 16px;
+  margin-right: 8px;
+}
+
+.legend-color.traffic {
+  background: linear-gradient(90deg, #f59e0b, transparent);
+  height: 4px;
+  border-radius: 2px;
+  width: 16px;
+  margin-right: 8px;
+}

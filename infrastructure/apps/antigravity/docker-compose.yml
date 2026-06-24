@@ -1,0 +1,20 @@
+services:
+  antigravity:
+    build:
+      context: ../../../../scripts
+      dockerfile: Dockerfile
+    container_name: antigravity
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false" # Manual building for now since it builds from local scripts
+    env_file:
+      - .env  # This is where the GEMINI_API_KEY will be injected
+    environment:
+      - PORT=8080
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: proxy

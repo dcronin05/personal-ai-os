@@ -1,0 +1,335 @@
+# ─── Global Options ──────────────────────────────────────────────────────────
+{
+    email daniel@example.com
+    # Cert management handled by certbot (cron renewal)
+    # Caddy loads certs from /etc/letsencrypt/live/example.com/
+}
+
+# ─── TLS snippet — shared wildcard cert from certbot ─────────────────────────
+(tls_cronin) {
+    tls /etc/letsencrypt/live/example.com/fullchain.pem /etc/letsencrypt/live/example.com/privkey.pem
+}
+
+# ─── Authentik forward_auth snippet ──────────────────────────────────────────
+(authentik) {
+    forward_auth authentik-server:9000 {
+        uri /outpost.goauthentik.io/auth/caddy
+        copy_headers X-authentik-username X-authentik-groups X-authentik-email \
+                     X-authentik-name X-authentik-uid X-authentik-entitlements
+        trusted_proxies private_ranges
+    }
+}
+
+# ─── Master Wildcard Routing ─────────────────────────────────────────────────
+example.com, *.example.com {
+    import tls_cronin
+
+    log {
+        output file /var/log/caddy/access.log
+        format json
+    }
+
+    # 1. Access Control Map
+    map {host} {public_allowed} {
+        example.com          yes
+        www.example.com      yes
+        cloud.example.com    yes
+        photos.example.com   yes
+        repl.example.com     yes
+        ollama.example.com   yes
+        track.example.com    yes
+        tower.example.com    no
+        reader.example.com   no
+        git.example.com      no
+        stream.example.com   yes
+        clip.example.com     no
+        mud.example.com      yes
+        # All other subdomains (stash, dns, nd, status, hub, stats) default to internal-only
+        default             no
+    }
+
+    # 2. Global Security Gate
+    @external_unauthorized {
+        not remote_ip 100.64.0.0/10 192.168.0.0/16 127.0.0.1
+        expression `{public_allowed} == "no"`
+    }
+    abort @external_unauthorized
+
+    # 3. Routing Handles
+
+    @apex host example.com www.example.com
+    handle @apex {
+        handle /webhook/* {
+            reverse_proxy antigravity:8080 {
+                header_up Host {host}
+                header_up X-Real-IP {remote_host}
+            }
+        }
+        handle {
+            root * /srv/www
+            file_server
+            header {
+                Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+                X-Content-Type-Options nosniff
+                X-Frame-Options SAMEORIGIN
+                Referrer-Policy strict-origin-when-cross-origin
+                -Server
+            }
+            encode zstd gzip
+        }
+    }
+
+    @cloud host cloud.example.com
+    handle @cloud {
+        reverse_proxy {$TS_IP_NEXTCLOUD}:80 {
+            header_up Host {host}
+        }
+    }
+
+    @photos host photos.example.com
+    handle @photos {
+        request_body {
+            max_size 50000MB
+        }
+        reverse_proxy {$TS_IP_IMMICH}:2283 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
+    @repl host repl.example.com
+    handle @repl {
+        route {
+            reverse_proxy cpp-playground:3000 {
+                header_up Host {host}
+                header_up X-Real-IP {remote_host}
+            }
+        }
+        encode zstd gzip
+    }
+
+    @stats host stats.example.com
+    handle @stats {
+        reverse_proxy umami:3000 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+        }
+        encode zstd gzip
+    }
+
+    @hub host hub.example.com
+    handle @hub {
+        reverse_proxy authentik-server:9000 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+        encode zstd gzip
+    }
+
+    @dns host dns.example.com
+    handle @dns {
+        reverse_proxy adguardhome:80 {
+            header_up Host {host}
+        }
+    }
+
+    @stash host stash.example.com
+    handle @stash {
+        reverse_proxy http://{$TS_IP_STASH}:9999 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+        }
+        encode zstd gzip
+    }
+
+    @whisparr host whisparr.example.com
+    handle @whisparr {
+        reverse_proxy http://{$TS_IP_STASH}:6969 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+        }
+        encode zstd gzip
+    }
+
+    @ollama host ollama.example.com
+    handle @ollama {
+        reverse_proxy http://{$TS_IP_TOWER}:11434 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+        }
+        encode zstd gzip
+    }
+
+    @status host status.example.com
+    handle @status {
+        # Invisibly proxy all API requests to the Gatus backend engine
+        handle /api/* {
+            reverse_proxy gatus:8080 {
+                header_up Host {host}
+                header_up X-Real-IP {remote_host}
+            }
+        }
+        
+        # Serve the bespoke frontend from our custom nginx container
+        handle {
+            reverse_proxy status-ui:80 {
+                header_up Host {host}
+                header_up X-Real-IP {remote_host}
+            }
+        }
+        encode zstd gzip
+    }
+
+    @portainer host portainer.example.com
+    handle @portainer {
+        reverse_proxy https://portainer:9443 {
+            transport http {
+                tls_insecure_skip_verify
+            }
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+        }
+    }
+
+    @portal host portal.example.com
+    handle @portal {
+        reverse_proxy portal:8080 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
+    @nd host nd.example.com
+    handle @nd {
+        redir / /v3
+        reverse_proxy netdata:19999 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+        }
+        encode zstd gzip
+    }
+
+    @tower host tower.example.com
+    handle @tower {
+        reverse_proxy 100.79.77.74:9000 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+        }
+        encode zstd gzip
+    }
+
+    @files_tower host tower-files.example.com
+    handle @files_tower {
+        root * /mnt/tower
+        file_server {
+            browse /etc/caddy/browse.html
+        }
+        header Cache-Control "no-cache, no-store, must-revalidate"
+        encode zstd gzip
+    }
+
+    @files_debian host server-files.example.com
+    handle @files_debian {
+        root * /mnt/debian
+        file_server {
+            browse /etc/caddy/browse.html
+        }
+        header Cache-Control "no-cache, no-store, must-revalidate"
+        encode zstd gzip
+    }
+
+    @files_macmini host macmini-files.example.com
+    handle @files_macmini {
+        root * /mnt/macmini
+        file_server {
+            browse /etc/caddy/browse.html
+        }
+        header Cache-Control "no-cache, no-store, must-revalidate"
+        encode zstd gzip
+    }
+
+    @files_macbook host macbook-files.example.com
+    handle @files_macbook {
+        root * /mnt/macbook
+        file_server {
+            browse /etc/caddy/browse.html
+        }
+        header Cache-Control "no-cache, no-store, must-revalidate"
+        encode zstd gzip
+    }
+
+    @track host track.example.com
+    handle @track {
+        reverse_proxy youtrack:8080 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+        }
+        encode zstd gzip
+    }
+
+    @reader host reader.example.com
+    handle @reader {
+        reverse_proxy dark-reader:80 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+        }
+        encode zstd gzip
+    }
+
+    @git host git.example.com
+    handle @git {
+        reverse_proxy gitlab:80 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+        }
+        encode zstd gzip
+    }
+
+    @stream host stream.example.com clip.example.com
+    handle @stream {
+        handle /api/media/* {
+            rewrite * /stream-media/{path}
+            # Wait, the URL is already /api/media/stream-media/...
+            # So just strip /api/media/
+            uri strip_prefix /api/media
+            reverse_proxy 100.125.115.8:9000 {
+                header_up Host {host}
+                header_up X-Real-IP {remote_host}
+            }
+        }
+        handle {
+            reverse_proxy 100.125.115.8:8002 {
+                header_up Host {host}
+                header_up X-Real-IP {remote_host}
+            }
+        }
+        encode zstd gzip
+    }
+
+    @amos_mud host mud.example.com
+    handle @amos_mud {
+        handle /ws* {
+            uri strip_prefix /ws
+            reverse_proxy host.docker.internal:4002 {
+                header_up Host {host}
+                header_up X-Real-IP {remote_host}
+            }
+        }
+        handle {
+            reverse_proxy host.docker.internal:3000 {
+                header_up Host {host}
+                header_up X-Real-IP {remote_host}
+            }
+        }
+        encode zstd gzip
+    }
+
+    # 4. Fallback Catch-all
+    handle {
+        respond "Not found" 404
+    }
+
+}

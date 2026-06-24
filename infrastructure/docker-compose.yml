@@ -1,0 +1,205 @@
+services:
+
+  # ─── Reverse Proxy + Auto HTTPS ───────────────────────────────────────────
+  caddy:
+    build:
+      context: .
+      dockerfile: Dockerfile.caddy
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3 QUIC
+    volumes:
+      - /opt/caddy/data:/data
+      - /opt/caddy/config:/config
+      - /opt/www:/srv/www:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /opt/letsencrypt:/etc/letsencrypt:ro
+    environment:
+      CF_API_TOKEN: ${CF_API_TOKEN}
+    networks:
+      - proxy
+
+  # ─── Authentik SSO ────────────────────────────────────────────────────────
+  authentik-db:
+    image: postgres:16-alpine
+    container_name: authentik-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${PG_PASS}
+      POSTGRES_USER: authentik
+      POSTGRES_DB: authentik
+    volumes:
+      - /opt/authentik/db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U authentik"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - proxy
+
+  authentik-redis:
+    image: redis:7-alpine
+    container_name: authentik-redis
+    restart: unless-stopped
+    command: --save 60 1 --loglevel warning
+    volumes:
+      - /opt/authentik/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - proxy
+
+  authentik-server:
+    image: ghcr.io/goauthentik/server:latest
+    container_name: authentik-server
+    restart: unless-stopped
+    command: server
+    environment:
+      AUTHENTIK_REDIS__HOST: authentik-redis
+      AUTHENTIK_POSTGRESQL__HOST: authentik-db
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS}
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
+      AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+      AUTHENTIK_LOG_LEVEL: warning
+    volumes:
+      - /opt/authentik/media:/media
+      - /opt/authentik/custom-templates:/templates
+    expose:
+      - "9000"
+      - "9443"
+    depends_on:
+      authentik-db:
+        condition: service_healthy
+      authentik-redis:
+        condition: service_healthy
+    networks:
+      - proxy
+
+  authentik-worker:
+    image: ghcr.io/goauthentik/server:latest
+    container_name: authentik-worker
+    restart: unless-stopped
+    command: worker
+    environment:
+      AUTHENTIK_REDIS__HOST: authentik-redis
+      AUTHENTIK_POSTGRESQL__HOST: authentik-db
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS}
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
+      AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+    user: root
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/authentik/media:/media
+      - /opt/authentik/custom-templates:/templates
+    depends_on:
+      authentik-db:
+        condition: service_healthy
+      authentik-redis:
+        condition: service_healthy
+    networks:
+      - proxy
+
+  # ─── AdGuard Home DNS ──────────────────────────────────────────────────────
+  adguardhome:
+    image: adguard/adguardhome:latest
+    container_name: adguardhome
+    restart: unless-stopped
+    volumes:
+      - /opt/adguard/workdir:/opt/adguardhome/work
+      - /opt/adguard/confdir:/opt/adguardhome/conf
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "8085:80/tcp"
+      - "853:853/tcp"
+      - "853:853/udp"
+    networks:
+      - proxy
+
+  # ─── C++ Playground REPL (public, repl.example.com) ────────────────────────
+  cpp-playground:
+    image: student_user/cpp-playground:latest
+    container_name: cpp-playground
+    restart: unless-stopped
+    expose:
+      - "3000"
+    networks:
+      - proxy
+
+  # ─── Portal — Real-time media sync (portal.example.com, Tailscale only) ───
+  portal:
+    image: ghcr.io/student_user/joyful-pasteur:latest
+    container_name: portal
+    restart: unless-stopped
+    environment:
+      - PORT=8080
+      - PLEX_SERVER_URL=${PLEX_SERVER_URL:-}
+      - PLEX_TOKEN=${PLEX_TOKEN:-}
+    expose:
+      - "8080"
+    networks:
+      - proxy
+
+  # ─── Portainer — Docker management UI (LAN/Tailscale only) ───────────────
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    restart: unless-stopped
+    ports:
+      - "9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/portainer/data:/data
+    networks:
+      - proxy
+
+  # ─── Dark Reader — Markdown drafts viewer ─────────────────────────────────
+  dark-reader:
+    build:
+      context: ./apps/dark-reader
+    container_name: dark-reader
+    volumes:
+      - ./apps/dark-reader:/usr/share/nginx/html:ro
+    restart: unless-stopped
+    expose:
+      - "80"
+    networks:
+      - proxy
+
+  # ─── GitLab — Enterprise Git Server ───────────────────────────────────────
+  gitlab:
+    image: gitlab/gitlab-ce:latest
+    container_name: gitlab
+    restart: unless-stopped
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'https://git.example.com'
+        nginx['listen_port'] = 80
+        nginx['listen_https'] = false
+        gitlab_rails['gitlab_shell_ssh_port'] = 2222
+    ports:
+      - "2222:22"
+    expose:
+      - "80"
+    volumes:
+      - /opt/gitlab/config:/etc/gitlab
+      - /opt/gitlab/logs:/var/log/gitlab
+      - /opt/gitlab/data:/var/opt/gitlab
+    shm_size: '256m'
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true

@@ -1,0 +1,127 @@
+services:
+
+  # ─── Reverse Proxy + Auto HTTPS ───────────────────────────────────────────
+  caddy:
+    build:
+      context: .
+      dockerfile: Dockerfile.caddy
+    container_name: caddy
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"  # custom build — rebuilt via cron
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - /opt/caddy/data:/data
+      - /opt/caddy/config:/config
+      - /opt/caddy/logs:/var/log/caddy
+      - /opt/www:/srv/www:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /opt/letsencrypt:/etc/letsencrypt:ro
+      # - /mnt/tower:/mnt/tower:ro,rslave
+      # - /mnt/macmini:/mnt/macmini:ro,rslave
+      # - /mnt/macbook:/mnt/macbook:ro,rslave
+      - /home/student_user:/mnt/debian:ro
+      - ./browse.html:/etc/caddy/browse.html:ro
+
+
+    environment:
+      CF_API_TOKEN: ${CF_API_TOKEN}
+      TS_IP_DEBIAN_SERVER: ${TS_IP_DEBIAN_SERVER}
+      TS_IP_TOWER: ${TS_IP_TOWER}
+      TS_IP_STASH: ${TS_IP_STASH}
+      TS_IP_IMMICH: ${TS_IP_IMMICH}
+      TS_IP_NEXTCLOUD: ${TS_IP_NEXTCLOUD}
+    networks:
+      - proxy
+
+  # ─── AdGuard Home DNS ──────────────────────────────────────────────────────
+  adguardhome:
+    image: adguard/adguardhome:latest
+    container_name: adguardhome
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    volumes:
+      - /opt/adguard/workdir:/opt/adguardhome/work
+      - /opt/adguard/confdir:/opt/adguardhome/conf
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "8085:80/tcp"
+      - "853:853/tcp"
+      - "853:853/udp"
+    networks:
+      - proxy
+
+  # ─── Portainer — Docker management UI (LAN/Tailscale only) ───────────────
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    ports:
+      - "9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/portainer/data:/data
+    networks:
+      - proxy
+
+  # ─── Watchtower — automatic image updates + Discord notifications ──────────
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: watchtower
+    hostname: ${WATCHTOWER_HOSTNAME}
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"  # don't self-update
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      DOCKER_API_VERSION: "1.47"              # daemon is 1.54, min 1.40 — explicit pin avoids negotiation crash
+      WATCHTOWER_CLEANUP: "true"                   # remove old images after update
+      WATCHTOWER_LABEL_ENABLE: "true"              # only touch labeled containers
+      WATCHTOWER_SCHEDULE: "0 0 4 * * *"           # 4am daily check
+      WATCHTOWER_NOTIFICATIONS: shoutrrr
+      WATCHTOWER_NOTIFICATION_URL: ${WATCHTOWER_DISCORD_URL}
+      WATCHTOWER_NOTIFICATION_REPORT: "true"       # always send report, not just on change
+    networks:
+      - proxy
+
+  # ─── Netdata — Live server metrics ─────────────────────────────────────────
+  netdata:
+    image: netdata/netdata:stable
+    container_name: netdata
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    cap_add:
+      - SYS_PTRACE
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    ports:
+      - "100.125.115.8:19999:19999"
+    volumes:
+      - /opt/netdata/config:/etc/netdata
+      - /opt/netdata/lib:/var/lib/netdata
+      - /opt/netdata/cache:/var/cache/netdata
+      - /etc/passwd:/host/etc/passwd:ro
+      - /etc/group:/host/etc/group:ro
+      - /etc/os-release:/host/etc/os-release:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: proxy

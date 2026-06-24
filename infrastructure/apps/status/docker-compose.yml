@@ -1,0 +1,31 @@
+services:
+  status-ui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: status-ui
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false" # Build locally, no external image updates
+    networks:
+      - proxy
+
+  gatus:
+    image: twinproduction/gatus:latest
+    container_name: gatus
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    cap_add:
+      - NET_RAW
+    # Port 8080 is internal to the proxy network now, no need to expose to host
+    volumes:
+      - ./gatus/config.yaml:/config/config.yaml:ro
+      - ./gatus/data:/data
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: proxy

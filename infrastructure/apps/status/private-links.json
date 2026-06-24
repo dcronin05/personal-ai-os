@@ -1,0 +1,39 @@
+{
+  "groups": [
+    {
+      "id": "admin-nav",
+      "title": "Infrastructure Admin",
+      "links": [
+        { "href": "https://tower.example.com", "icon": "fa-server", "label": "Tower Control", "sub": "tower.example.com" },
+        { "href": "https://portainer.example.com", "icon": "fa-ship", "label": "Portainer", "sub": "portainer.example.com" },
+        { "href": "https://nd.example.com", "icon": "fa-chart-line", "label": "Netdata", "sub": "nd.example.com" },
+        { "href": "https://status.example.com", "icon": "fa-heart-pulse", "label": "Gatus", "sub": "status.example.com" },
+        { "href": "https://portal.example.com", "icon": "fa-network-wired", "label": "Sync Portal", "sub": "portal.example.com" },
+        { "href": "https://tower-files.example.com", "icon": "fa-folder-open", "label": "Tower Files", "sub": "tower-files.example.com" },
+        { "href": "https://server-files.example.com", "icon": "fa-folder-open", "label": "Debian Files", "sub": "server-files.example.com" },
+        { "href": "https://macmini-files.example.com", "icon": "fa-folder-open", "label": "Mac Mini Files", "sub": "macmini-files.example.com" },
+        { "href": "https://macbook-files.example.com", "icon": "fa-folder-open", "label": "MacBook Files", "sub": "macbook-files.example.com" },
+
+
+        { "href": "https://stash.example.com", "icon": "fa-film", "label": "Stash", "sub": "stash.example.com" },
+        { "href": "https://whisparr.example.com", "icon": "fa-video", "label": "Whisparr", "sub": "whisparr.example.com" },
+        { "href": "https://dns.example.com", "icon": "fa-shield-halved", "label": "AdGuard", "sub": "dns.example.com" }
+
+      ]
+    },
+    {
+      "id": "seedbox-nav",
+      "title": "Seedbox Tools",
+      "links": [
+        { "href": "https://gpantz.castor.usbx.me", "icon": "fa-globe", "label": "Web Server", "sub": "gpantz.castor.usbx.me" },
+        { "href": "https://cp.ultra.cc", "icon": "fa-sliders", "label": "Control Panel", "sub": "cp.ultra.cc" },
+        { "href": "https://gpantz.castor.usbx.me/radarr", "icon": "fa-film", "label": "Radarr", "sub": "gpantz.castor.usbx.me/radarr" },
+        { "href": "https://gpantz.castor.usbx.me/sonarr", "icon": "fa-tv", "label": "Sonarr", "sub": "gpantz.castor.usbx.me/sonarr" },
+        { "href": "https://gpantz.castor.usbx.me/prowlarr", "icon": "fa-magnifying-glass", "label": "Prowlarr", "sub": "gpantz.castor.usbx.me/prowlarr" },
+        { "href": "https://gpantz.castor.usbx.me/sabnzbd", "icon": "fa-download", "label": "SABnzbd", "sub": "gpantz.castor.usbx.me/sabnzbd" },
+        { "href": "https://gpantz.castor.usbx.me/transmission", "icon": "fa-arrow-right-arrow-left", "label": "Transmission", "sub": "gpantz.castor.usbx.me/transmission" },
+        { "href": "https://nzb.su", "icon": "fa-database", "label": "nzb.su", "sub": "nzb.su" }
+      ]
+    }
+  ]
+}

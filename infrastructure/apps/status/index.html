@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Status | Cronin</title>
+    <!-- Use the new Cronin brand package -->
+    <link rel="icon" type="image/png" sizes="32x32" href="https://example.com/favicon-32x32.png">
+    <link rel="icon" type="image/svg+xml" href="https://example.com/favicon.svg">
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css?v=4">
+</head>
+<body>
+    <div class="dashboard">
+        <header class="header">
+            <div class="logo-container">
+                <img src="https://example.com/favicon.svg" alt="Cronin Logo" class="logo">
+                <div class="title-group">
+                    <h1>Network Status</h1>
+                    <p class="subtitle">Systems & Services Health</p>
+                </div>
+            </div>
+            <div class="global-status" id="global-status">
+                <div class="status-dot"></div>
+                <span class="status-text">Checking systems...</span>
+            </div>
+        </header>
+
+        <main class="content">
+            <div class="stats-overview">
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-uptime">--</div>
+                    <div class="stat-label">System Uptime</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-endpoints">--</div>
+                    <div class="stat-label">Endpoints Monitored</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-incidents">--</div>
+                    <div class="stat-label">Active Incidents</div>
+                </div>
+            </div>
+
+            <div id="groups-container" class="groups-container">
+                <div class="loading-state">
+                    <div class="spinner"></div>
+                    <p>Connecting to core systems...</p>
+                </div>
+            </div>
+        </main>
+        
+        <footer>
+            <div class="quick-links">
+                <a href="https://portainer.example.com" target="_blank" class="outline-btn">Portainer</a>
+                <a href="https://nd.example.com" target="_blank" class="outline-btn">Netdata</a>
+            </div>
+            <p>Powered by the Gatus API Engine</p>
+            <p class="last-updated">Last update: <span id="last-updated-time">--:--:--</span></p>
+        </footer>
+    </div>
+
+    <script src="app.js?v=4"></script>
+</body>
+</html>

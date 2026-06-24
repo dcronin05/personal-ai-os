@@ -1,0 +1,28 @@
+services:
+  norad-backend:
+    build:
+      context: ./backend
+    container_name: norad-backend
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    volumes:
+      - /opt/caddy/logs:/var/log/caddy:ro
+    networks:
+      - proxy
+
+  norad-frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_BACKEND_URL: "http://debian-server:4000"
+    container_name: norad-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true

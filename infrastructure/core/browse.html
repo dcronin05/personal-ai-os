@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Files - {{.Name}}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --container-bg: rgba(13, 17, 23, 0.45);
+            --border-color: rgba(45, 212, 191, 0.12);
+            --text-color: #e2e8f0;
+            --text-muted: #64748b;
+            --accent-color: #2dd4bf;
+            --accent-hover: #0d9488;
+            --row-hover: rgba(45, 212, 191, 0.04);
+            --border-hover: rgba(45, 212, 191, 0.35);
+            --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+            --font-title: 'Outfit', 'Inter', system-ui, sans-serif;
+            --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-sans);
+            line-height: 1.5;
+            padding: 2rem 1rem;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        .cb-global-bg-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background: radial-gradient(ellipse at 60% 40%, rgba(45,212,191,0.05) 0%, transparent 60%),
+                        radial-gradient(ellipse at 20% 80%, rgba(148,163,184,0.03) 0%, transparent 50%),
+                        linear-gradient(180deg, rgba(13,17,23,0.3) 0%, rgba(13,17,23,0.9) 100%);
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            margin-bottom: 2rem;
+        }
+
+        h1 {
+            font-family: var(--font-title);
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, var(--text-color) 30%, var(--accent-color) 70%, #94a3b8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .header-icon {
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            color: var(--accent-color);
+            /* Standard webkit filter fallback to let gradients affect SVG icons */
+            filter: drop-shadow(0 2px 8px rgba(45, 212, 191, 0.3));
+        }
+
+        .description {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+            gap: 0.75rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .tool-card {
+            background: var(--container-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            padding: 1rem;
+            text-align: center;
+            text-decoration: none;
+            color: var(--text-color);
+            font-family: var(--font-sans);
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .tool-card:hover {
+            border-color: var(--border-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(45, 212, 191, 0.08);
+            background: rgba(45, 212, 191, 0.05);
+        }
+
+        .tool-icon {
+            width: 24px;
+            height: 24px;
+            color: var(--accent-color);
+            transition: transform 0.2s ease;
+        }
+
+        .tool-card:hover .tool-icon {
+            transform: scale(1.1);
+        }
+
+        .explorer-container {
+            background: var(--container-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+            margin-bottom: 2rem;
+        }
+
+        .explorer-controls {
+            padding: 1.25rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        @media (min-width: 640px) {
+            .explorer-controls {
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+            }
+        }
+
+        .breadcrumbs {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            list-style: none;
+            font-family: var(--font-sans);
+            font-weight: 500;
+            font-size: 1rem;
+        }
+
+        .breadcrumbs li {
+            display: flex;
+            align-items: center;
+        }
+
+        .breadcrumbs li:not(:last-child)::after {
+            content: "";
+            display: inline-block;
+            width: 6px;
+            height: 10px;
+            margin: 0 0.6rem;
+            background-color: var(--text-muted);
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 18 15 12 9 6'%3E%3C/polyline%3E%3C/svg%3E") no-repeat center;
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 18 15 12 9 6'%3E%3C/polyline%3E%3C/svg%3E") no-repeat center;
+            mask-size: contain;
+            -webkit-mask-size: contain;
+            opacity: 0.5;
+        }
+
+        .breadcrumbs a {
+            color: var(--text-muted);
+            text-decoration: none;
+            transition: color 0.15s ease;
+        }
+
+        .breadcrumbs a:hover {
+            color: var(--accent-color);
+        }
+
+        .breadcrumbs li:last-child a {
+            color: var(--text-color);
+            pointer-events: none;
+        }
+
+        .search-box {
+            position: relative;
+            width: 100%;
+        }
+
+        @media (min-width: 640px) {
+            .search-box {
+                width: 300px;
+            }
+        }
+
+        .search-input {
+            width: 100%;
+            background-color: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 0.65rem 1rem 0.65rem 2.5rem;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .search-input:focus {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.15);
+            background-color: rgba(0, 0, 0, 0.4);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 0.85rem;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.95rem;
+        }
+
+        .items-table th {
+            font-family: var(--font-sans);
+            font-weight: 600;
+            color: var(--text-muted);
+            padding: 0.75rem 1.25rem;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            user-select: none;
+            transition: color 0.15s ease;
+        }
+
+        .items-table th:hover {
+            color: var(--text-color);
+        }
+
+        .items-table td {
+            padding: 0.55rem 1.25rem;
+            border-bottom: 1px solid var(--border-color);
+            vertical-align: middle;
+        }
+
+        .items-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .items-table tbody tr {
+            transition: background-color 0.15s ease;
+        }
+
+        .items-table tbody tr:hover {
+            background-color: var(--row-hover);
+        }
+
+        .item-link {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: var(--text-color);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .item-link:hover {
+            color: var(--accent-color);
+        }
+
+        .item-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+
+        .svg-icon {
+            width: 20px;
+            height: 20px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .svg-folder { color: #f59e0b; }
+        .svg-video { color: #f43f5e; }
+        .svg-image { color: #10b981; }
+        .svg-archive { color: #8b5cf6; }
+        .svg-pdf { color: #ef4444; }
+        .svg-code { color: #38bdf8; }
+        .svg-audio { color: #ec4899; }
+        .svg-file { color: var(--text-muted); }
+
+        .item-size, .item-date {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .empty-state {
+            padding: 4rem 2rem;
+            text-align: center;
+            color: var(--text-muted);
+        }
+
+        .empty-icon {
+            width: 48px;
+            height: 48px;
+            margin: 0 auto 1rem;
+            display: block;
+            opacity: 0.4;
+        }
+    </style>
+</head>
+<body data-path="{{.Path}}">
+    <!-- SVG Sprite Sheets Registry (No Emojis, No External Image Fetching) -->
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+        <!-- Tools & Navigation -->
+        <symbol id="icon-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+        </symbol>
+        <symbol id="icon-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>
+        </symbol>
+        <symbol id="icon-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="20" height="8" x="2" y="3" rx="2"/><rect width="20" height="8" x="2" y="13" rx="2"/><line x1="6" x2="6.01" y1="7" y2="7"/><line x1="6" x2="6.01" y1="17" y2="17"/><line x1="10" x2="10.01" y1="7" y2="7"/><line x1="10" x2="10.01" y1="17" y2="17"/>
+        </symbol>
+        <symbol id="icon-macmini" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="20" height="8" x="2" y="8" rx="2"/><circle cx="6" cy="12" r="1"/><circle cx="10" cy="12" r="1"/>
+        </symbol>
+        <symbol id="icon-macbook" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="16" height="10" x="4" y="4" rx="1.5"/><path d="M2 18h20v2H2Z"/>
+        </symbol>
+        <symbol id="icon-ship" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 18H2a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4Z"/><path d="M2 14 10 2h4l8 12"/>
+        </symbol>
+        <symbol id="icon-heartbeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+        </symbol>
+        <symbol id="icon-photos" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
+        </symbol>
+        <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/>
+        </symbol>
+
+        <!-- Directory Items -->
+        <symbol id="icon-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
+        </symbol>
+        <symbol id="icon-parent-dir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 19V5M5 12l7-7 7 7"/>
+        </symbol>
+        <symbol id="icon-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+        </symbol>
+        <symbol id="icon-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2" ry="2"/>
+        </symbol>
+        <symbol id="icon-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 8H3V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2Z"/><path d="M10 12h4"/><path d="M19 8v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/>
+        </symbol>
+        <symbol id="icon-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+        </symbol>
+        <symbol id="icon-pdf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h8"/><path d="M8 9h2"/>
+        </symbol>
+        <symbol id="icon-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+        </symbol>
+        <symbol id="icon-audio" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+        </symbol>
+        <symbol id="icon-hard-drive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="20" height="8" x="2" y="14" rx="2"/><rect width="20" height="8" x="2" y="2" rx="2"/><line x1="6" x2="6.01" y1="18" y2="18"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="10" x2="10.01" y1="18" y2="18"/><line x1="10" x2="10.01" y1="6" y2="6"/>
+        </symbol>
+        <symbol id="icon-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
+        </symbol>
+        <symbol id="icon-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </symbol>
+    </svg>
+
+    <div class="cb-global-bg-overlay"></div>
+    <div class="container">
+        <header>
+            <h1>
+                <svg class="header-icon" id="header-svg"><use id="header-svg-use" href="#icon-folder"></use></svg>
+                <span id="header-title">files.example.com</span>
+            </h1>
+            <p class="description" id="header-desc">Tailnet Unified Storage System & File Explorer</p>
+            
+            <div class="dashboard-grid">
+                <a href="https://example.com" class="tool-card">
+                    <svg class="tool-icon"><use href="#icon-home"></use></svg>
+                    <span>Splash Home</span>
+                </a>
+                <a href="https://tower.example.com" class="tool-card">
+                    <svg class="tool-icon"><use href="#icon-monitor"></use></svg>
+                    <span>Tower Control</span>
+                </a>
+                <a href="https://portainer.example.com" class="tool-card">
+                    <svg class="tool-icon"><use href="#icon-ship"></use></svg>
+                    <span>Portainer</span>
+                </a>
+                <a href="https://status.example.com" class="tool-card">
+                    <svg class="tool-icon"><use href="#icon-heartbeat"></use></svg>
+                    <span>Gatus Status</span>
+                </a>
+                <a href="https://photos.example.com" class="tool-card">
+                    <svg class="tool-icon"><use href="#icon-photos"></use></svg>
+                    <span>Immich Photos</span>
+                </a>
+            </div>
+
+            <!-- Dynamic Quick-Access/Drive Locations Grid -->
+            <div id="quick-links-section" style="display: none; margin-top: 1.5rem;">
+                <h2 style="font-family: var(--font-title); font-size: 0.8rem; font-weight: 600; margin-bottom: 0.75rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.5rem; letter-spacing: 0.05em; text-transform: uppercase;">
+                    <svg style="width: 14px; height: 14px; color: var(--accent-color); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><use href="#icon-folder"></use></svg>
+                    <span>Quick Access</span>
+                </h2>
+                <div class="dashboard-grid" id="quick-links-grid" style="margin-bottom: 0;"></div>
+            </div>
+        </header>
+
+        <main class="explorer-container">
+            <div class="explorer-controls">
+                <nav>
+                    <ul class="breadcrumbs" id="breadcrumbs">
+                        <li><a href="/">Home</a></li>
+                    </ul>
+                </nav>
+
+                <div class="search-box">
+                    <svg class="search-icon"><use href="#icon-search"></use></svg>
+                    <input type="text" id="search" class="search-input" placeholder="Filter files and folders...">
+                </div>
+            </div>
+
+            <table class="items-table">
+                <thead>
+                    <tr>
+                        <th id="col-name" onclick="sortTable(0)">Name</th>
+                        <th id="col-size" onclick="sortTable(1)" style="width: 130px; text-align: right;">Size</th>
+                        <th id="col-date" onclick="sortTable(2)" style="width: 200px; text-align: right;">Date Modified</th>
+                    </tr>
+                </thead>
+                <tbody id="items-body">
+                    <!-- Parent Directory Link (only if not root) -->
+                    {{if ne .Path "/"}}
+                    <tr class="item-row parent-row" data-name=".." data-size="-2" data-time="0">
+                        <td>
+                            <a href="../" class="item-link">
+                                <span class="item-icon">
+                                    <svg class="svg-icon svg-folder"><use href="#icon-parent-dir"></use></svg>
+                                </span>
+                                <span>.. (Parent Directory)</span>
+                            </a>
+                        </td>
+                        <td style="text-align: right;"><span class="item-size">-</span></td>
+                        <td style="text-align: right;"><span class="item-date">-</span></td>
+                    </tr>
+                    {{end}}
+
+                    <!-- Files and Folders list -->
+                    {{range .Items}}
+                    <tr class="item-row" data-name="{{.Name}}" data-size="{{if .IsDir}}-1{{else}}{{.Size}}{{end}}" data-time="{{.ModTime.Unix}}">
+                        <td>
+                            <a href="{{.URL}}" class="item-link">
+                                <span class="item-icon">
+                                    {{if .IsDir}}
+                                    <svg class="svg-icon svg-folder"><use href="#icon-folder"></use></svg>
+                                    {{else}}
+                                    <svg class="svg-icon svg-file"><use href="#icon-file"></use></svg>
+                                    {{end}}
+                                </span>
+                                <span>{{.Name}}</span>
+                            </a>
+                        </td>
+                        <td style="text-align: right;"><span class="item-size">{{if .IsDir}}-{{else}}{{.HumanSize}}{{end}}</span></td>
+                        <td style="text-align: right;"><span class="item-date">{{.ModTime.Format "2006-01-02 15:04:05"}}</span></td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+            <div id="no-results" class="empty-state" style="display: none;">
+                <svg class="empty-icon"><use href="#icon-search"></use></svg>
+                <p>No matching files or folders found</p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // 1. Host Identification & Dynamic Branding
+            const hostname = window.location.hostname;
+            let machineName = "unified storage";
+            let machineDesc = "Tailnet Unified Storage System & File Explorer";
+            let machineIconId = "icon-folder";
+            
+            if (hostname.includes("tower-files")) {
+                machineName = "tower files";
+                machineDesc = "Windows Desktop (tower) Storage — Media & Backups";
+                machineIconId = "icon-monitor";
+            } else if (hostname.includes("server-files")) {
+                machineName = "debian files";
+                machineDesc = "Debian Server VM Host (debian-vm) Home Storage";
+                machineIconId = "icon-server";
+            } else if (hostname.includes("macmini-files")) {
+                machineName = "mac mini files";
+                machineDesc = "Apple Silicon Mac Mini (m4-mini) Storage";
+                machineIconId = "icon-macmini";
+            } else if (hostname.includes("macbook-files")) {
+                machineName = "macbook files";
+                machineDesc = "Apple MacBook Pro (daniels-macbook-pro-2) Storage";
+                machineIconId = "icon-macbook";
+            }
+            
+            // Set Document Title
+            document.title = `Files - ${machineName.charAt(0).toUpperCase() + machineName.slice(1)}`;
+            
+            // Set Header Title & Description
+            document.getElementById('header-title').innerText = `${machineName.toLowerCase()}.example.com`;
+            document.getElementById('header-desc').innerText = machineDesc;
+            document.getElementById('header-svg-use').setAttribute('href', '#' + machineIconId);
+
+            // Populate Quick Access Links Dynamically
+            const quickLinksMap = {
+                "tower-files": [
+                    { name: "B Drive", path: "/B/", icon: "hard-drive" },
+                    { name: "C Drive", path: "/C/", icon: "hard-drive" },
+                    { name: "D Drive", path: "/D/", icon: "hard-drive" },
+                    { name: "E Drive", path: "/E/", icon: "hard-drive" },
+                    { name: "M Drive", path: "/M/", icon: "hard-drive" },
+                    { name: "O Drive", path: "/O/", icon: "hard-drive" }
+                ],
+                "server-files": [
+                    { name: "Services", path: "/services/", icon: "server" },
+                    { name: "School", path: "/school/", icon: "book" },
+                    { name: "Neovim", path: "/neovim/", icon: "code" }
+                ],
+                "macmini-files": [
+                    { name: "app_development", path: "/app_development/", icon: "code" },
+                    { name: "Desktop", path: "/Desktop/", icon: "monitor" },
+                    { name: "Documents", path: "/Documents/", icon: "file" },
+                    { name: "Downloads", path: "/Downloads/", icon: "download" },
+                    { name: "obsidian_notes", path: "/obsidian_notes/", icon: "file" }
+                ],
+                "macbook-files": [
+                    { name: "app_development", path: "/app_development/", icon: "code" },
+                    { name: "Desktop", path: "/Desktop/", icon: "monitor" },
+                    { name: "Documents", path: "/Documents/", icon: "file" },
+                    { name: "Downloads", path: "/Downloads/", icon: "download" },
+                    { name: "obsidian_notes", path: "/obsidian_notes/", icon: "file" }
+                ]
+            };
+
+            let hostKey = null;
+            for (const key of Object.keys(quickLinksMap)) {
+                if (hostname.includes(key)) {
+                    hostKey = key;
+                    break;
+                }
+            }
+
+            if (hostKey && quickLinksMap[hostKey]) {
+                const section = document.getElementById('quick-links-section');
+                const grid = document.getElementById('quick-links-grid');
+                if (section && grid) {
+                    const links = quickLinksMap[hostKey];
+                    let gridHtml = '';
+                    links.forEach(link => {
+                        gridHtml += `
+                            <a href="${link.path}" class="tool-card">
+                                <svg class="tool-icon"><use href="#icon-${link.icon}"></use></svg>
+                                <span>${link.name}</span>
+                            </a>
+                        `;
+                    });
+                    grid.innerHTML = gridHtml;
+                    section.style.display = 'block';
+                }
+            }
+
+            // 2. Client-Side Icon Mapping via SVG symbols (Fast, No dynamic HTML parsing)
+            const rows = document.querySelectorAll('.item-row:not(.parent-row)');
+            
+            const fileTypeMap = {
+                video: ['mp4', 'mkv', 'avi', 'mov', 'wmv', 'webm', 'm4v'],
+                archive: ['zip', 'tar', 'gz', 'rar', '7z', 'bz2', 'tgz', 'xz'],
+                image: ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'bmp', 'ico', 'tiff'],
+                pdf: ['pdf'],
+                code: ['html', 'css', 'js', 'ts', 'py', 'go', 'sh', 'json', 'yml', 'yaml', 'md', 'xml', 'c', 'cpp', 'h', 'hpp', 'rs'],
+                audio: ['mp3', 'wav', 'flac', 'ogg', 'm4a', 'aac', 'wma']
+            };
+
+            rows.forEach(row => {
+                const name = row.getAttribute('data-name');
+                const isDir = row.getAttribute('data-size') === '-1';
+                if (isDir) return; // Keep folder icon
+
+                const ext = name.split('.').pop().toLowerCase();
+                const useEl = row.querySelector('.item-icon use');
+                const iconSvg = row.querySelector('.item-icon svg');
+                
+                if (!useEl || !iconSvg) return;
+
+                let matchedType = 'file';
+                for (const [type, extensions] of Object.entries(fileTypeMap)) {
+                    if (extensions.includes(ext)) {
+                        matchedType = type;
+                        break;
+                    }
+                }
+
+                if (matchedType !== 'file') {
+                    useEl.setAttribute('href', '#icon-' + matchedType);
+                    iconSvg.setAttribute('class', `svg-icon svg-${matchedType}`);
+                }
+            });
+        });
+
+        // 3. Dynamic Breadcrumbs Generation
+        const path = document.body.getAttribute('data-path') || '/';
+        const parts = path.split('/').filter(p => p !== '');
+        const breadcrumbsUl = document.getElementById('breadcrumbs');
+        let pathAccumulator = '/';
+
+        let breadcrumbHtml = '<li><a href="/">Home</a></li>';
+        parts.forEach((part, index) => {
+            pathAccumulator += part + '/';
+            if (index === parts.length - 1) {
+                breadcrumbHtml += `<li><a href="${pathAccumulator}" style="pointer-events: none; color: var(--text-color);">${part}</a></li>`;
+            } else {
+                breadcrumbHtml += `<li><a href="${pathAccumulator}">${part}</a></li>`;
+            }
+        });
+        breadcrumbsUl.innerHTML = breadcrumbHtml;
+
+        // 4. Live Search / Filtering
+        const searchInput = document.getElementById('search');
+        if (searchInput) {
+            searchInput.addEventListener('input', function(e) {
+                const query = e.target.value.toLowerCase().trim();
+                const rows = document.querySelectorAll('.item-row:not(.parent-row)');
+                let visibleCount = 0;
+                
+                rows.forEach(row => {
+                    const name = row.getAttribute('data-name').toLowerCase();
+                    if (name.includes(query)) {
+                        row.style.display = '';
+                        visibleCount++;
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+
+                const table = document.querySelector('.items-table');
+                const noResults = document.getElementById('no-results');
+                if (visibleCount === 0 && query !== '') {
+                    table.style.display = 'none';
+                    noResults.style.display = 'block';
+                } else {
+                    table.style.display = '';
+                    noResults.style.display = 'none';
+                }
+            });
+        }
+
+        // 5. Table Sorting
+        let sortDirections = {
+            0: 1,  // Name: Ascending
+            1: 1,  // Size: Ascending
+            2: -1  // Date: Descending (newest first)
+        };
+        let lastSortedCol = -1;
+
+        function sortTable(colIdx) {
+            const tbody = document.getElementById('items-body');
+            if (!tbody) return;
+            
+            const rows = Array.from(tbody.querySelectorAll('.item-row:not(.parent-row)'));
+            const parentRow = tbody.querySelector('.parent-row');
+            
+            let dir = sortDirections[colIdx];
+            if (lastSortedCol === colIdx) {
+                dir = -dir;
+                sortDirections[colIdx] = dir;
+            }
+            lastSortedCol = colIdx;
+            
+            rows.sort((a, b) => {
+                let valA, valB;
+                
+                if (colIdx === 0) {
+                    const sizeA = parseFloat(a.getAttribute('data-size'));
+                    const sizeB = parseFloat(b.getAttribute('data-size'));
+                    const isFolderA = (sizeA === -1);
+                    const isFolderB = (sizeB === -1);
+                    
+                    if (isFolderA && !isFolderB) return -1;
+                    if (!isFolderA && isFolderB) return 1;
+                    
+                    valA = a.getAttribute('data-name').toLowerCase();
+                    valB = b.getAttribute('data-name').toLowerCase();
+                    return dir * valA.localeCompare(valB);
+                } else if (colIdx === 1) {
+                    valA = parseFloat(a.getAttribute('data-size'));
+                    valB = parseFloat(b.getAttribute('data-size'));
+                    
+                    if (valA === -1 && valB !== -1) return -dir;
+                    if (valA !== -1 && valB === -1) return dir;
+                    if (valA === -1 && valB === -1) return 0;
+                    
+                    return dir * (valA - valB);
+                } else if (colIdx === 2) {
+                    valA = parseInt(a.getAttribute('data-time'), 10);
+                    valB = parseInt(b.getAttribute('data-time'), 10);
+                    return dir * (valA - valB);
+                }
+                return 0;
+            });
+            
+            tbody.innerHTML = '';
+            if (parentRow) tbody.appendChild(parentRow);
+            rows.forEach(row => tbody.appendChild(row));
+            
+            const headers = ['col-name', 'col-size', 'col-date'];
+            headers.forEach((hId, idx) => {
+                const header = document.getElementById(hId);
+                if (!header) return;
+                
+                let label = header.innerText.replace(/ [▲▼]/g, '');
+                if (idx === colIdx) {
+                    label += (dir === 1) ? ' ▲' : ' ▼';
+                }
+                header.innerText = label;
+            });
+        }
+
+        // Default: Sort by Date modified Descending
+        window.addEventListener('DOMContentLoaded', () => {
+            sortTable(2);
+            lastSortedCol = 2;
+        });
+    </script>
+</body>
+</html>

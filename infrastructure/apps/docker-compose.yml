@@ -1,0 +1,110 @@
+services:
+
+  # ─── C++ Playground REPL (public, repl.example.com) ────────────────────────
+  cpp-playground:
+    image: ghcr.io/student_user/cpp-playground:latest
+    container_name: cpp-playground
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"  # auto-deploy when GitHub Actions pushes rebuild
+    expose:
+      - "3000"
+    # ── Resource limits ──────────────────────────────────────────────────────
+    mem_limit: 512m
+    cpus: "1.0"
+    pids_limit: 128          # blocks fork bombs at Docker level
+    # ── Security hardening ───────────────────────────────────────────────────
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE      # needed to bind to port 3000
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      proxy:
+        ipv4_address: 10.0.0.100   # static IP — required for stable iptables rules
+
+  # ─── Add new public apps below this line ──────────────────────────────────
+  # Each app: add service here, add site block to core/Caddyfile
+
+  # ─── YouTrack — JetBrains Issue Tracker (public, track.example.com) ────────
+  youtrack:
+    image: jetbrains/youtrack:2026.1.13757
+    container_name: youtrack
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    volumes:
+      - youtrack-data:/opt/youtrack/data
+      - youtrack-conf:/opt/youtrack/conf
+      - youtrack-logs:/opt/youtrack/logs
+      - youtrack-backups:/opt/youtrack/backups
+    expose:
+      - "8080"
+    networks:
+      - proxy
+
+  # ─── Antigravity AI Agent (Internal Webhook Listener) ─────────────────────
+  antigravity:
+    build:
+      context: ./antigravity
+      dockerfile: Dockerfile
+    container_name: antigravity
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    expose:
+      - "8080"
+    environment:
+      # Pass through the API tokens from the host's .env file
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      YOUTRACK_TOKEN: ${YOUTRACK_TOKEN}
+    # Mount volumes if it needs host file access or leave it purely network-bound
+    networks:
+      - proxy
+
+  # ─── Umami — privacy-friendly analytics (stats.example.com) ───────────────
+  umami-db:
+    image: postgres:16-alpine
+    container_name: umami-db
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"  # DB — major version bumps break migrations
+    environment:
+      POSTGRES_DB: umami
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASS}
+    volumes:
+      - /opt/umami/db:/var/lib/postgresql/data
+    networks:
+      - proxy
+
+  umami:
+    image: ghcr.io/umami-software/umami:postgresql-latest
+    container_name: umami
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    expose:
+      - "3000"
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASS}@umami-db:5432/umami
+      DATABASE_TYPE: postgresql
+      APP_SECRET: ${UMAMI_SECRET}
+    depends_on:
+      - umami-db
+    networks:
+      - proxy
+
+volumes:
+  youtrack-data:
+  youtrack-conf:
+  youtrack-logs:
+  youtrack-backups:
+
+networks:
+  proxy:
+    external: true
+    name: proxy

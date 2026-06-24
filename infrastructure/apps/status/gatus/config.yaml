@@ -1,0 +1,247 @@
+ui:
+  title: "Cronin Network Status"
+  header: "Status Dashboard"
+  buttons:
+    - name: "Portainer"
+      link: "https://portainer.example.com"
+    - name: "Netdata"
+      link: "https://nd.example.com"
+
+storage:
+  type: sqlite
+  path: /data/data.db
+
+endpoints:
+  # ═══════════════════════════════════════════════════════════
+  # Physical Infrastructure (ICMP / raw connectivity)
+  # ═══════════════════════════════════════════════════════════
+  - name: "ISP Health (ICMP 1.1.1.1)"
+    group: Physical Infrastructure
+    url: "icmp://1.1.1.1"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: "Tower Physical PC (ICMP 100.79.77.74)"
+    group: Physical Infrastructure
+    url: "icmp://100.79.77.74"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: "Netdata Alarms (nd.example.com)"
+    group: Physical Infrastructure
+    url: "https://nd.example.com/api/v1/alarms"
+    interval: 1m
+    conditions:
+      - "[STATUS] == 200"
+
+  # ═══════════════════════════════════════════════════════════
+  # User-Facing Routes — PUBLIC (reachable from internet)
+  # ═══════════════════════════════════════════════════════════
+  - name: "Cloud (https://cloud.example.com)"
+    group: "Public Routes"
+    url: "https://cloud.example.com"
+    interval: 1m
+    client:
+      timeout: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+
+  - name: "Photos (https://photos.example.com)"
+    group: "Public Routes"
+    url: "https://photos.example.com"
+    interval: 1m
+    client:
+      timeout: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+
+  - name: "C++ REPL (https://repl.example.com)"
+    group: "Public Routes"
+    url: "https://repl.example.com"
+    interval: 1m
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+
+  # ═══════════════════════════════════════════════════════════
+  # Internal Routes (via Caddy)
+  # Gatus hits Caddy on port 80 via Docker network.
+  # Caddy reads the Host header and routes to the upstream.
+  # Port 80 avoids the TLS SNI mismatch problem.
+  # We check for 308 (Caddy's HTTPS redirect) which proves
+  # the route exists and Caddy is serving it.
+  # ═══════════════════════════════════════════════════════════
+  - name: "Portainer (portainer.example.com)"
+    group: "Internal Routes (via Caddy)"
+    url: "http://caddy:80"
+    interval: 1m
+    headers:
+      Host: portainer.example.com
+    client:
+      ignore-redirect: true
+    conditions:
+      - "[STATUS] == any(200, 301, 302, 308)"
+
+  - name: "DNS Admin (dns.example.com)"
+    group: "Internal Routes (via Caddy)"
+    url: "http://caddy:80"
+    interval: 1m
+    headers:
+      Host: dns.example.com
+    client:
+      ignore-redirect: true
+    conditions:
+      - "[STATUS] == any(200, 301, 302, 308)"
+
+  - name: "Netdata (nd.example.com)"
+    group: "Internal Routes (via Caddy)"
+    url: "http://caddy:80"
+    interval: 1m
+    headers:
+      Host: nd.example.com
+    client:
+      ignore-redirect: true
+    conditions:
+      - "[STATUS] == any(200, 301, 302, 308)"
+
+  - name: "Stash (stash.example.com)"
+    group: "Internal Routes (via Caddy)"
+    url: "http://caddy:80"
+    interval: 1m
+    headers:
+      Host: stash.example.com
+    client:
+      ignore-redirect: true
+    conditions:
+      - "[STATUS] == any(200, 301, 302, 308)"
+
+  - name: "Whisparr (whisparr.example.com)"
+    group: "Internal Routes (via Caddy)"
+    url: "http://caddy:80"
+    interval: 1m
+    headers:
+      Host: whisparr.example.com
+    client:
+      ignore-redirect: true
+    conditions:
+      - "[STATUS] == any(200, 301, 302, 308)"
+
+  - name: "Stats (stats.example.com)"
+    group: "Internal Routes (via Caddy)"
+    url: "http://caddy:80"
+    interval: 1m
+    headers:
+      Host: stats.example.com
+    client:
+      ignore-redirect: true
+    conditions:
+      - "[STATUS] == any(200, 301, 302, 308)"
+
+  - name: "Docker Hub (hub.example.com)"
+    group: "Internal Routes (via Caddy)"
+    url: "http://caddy:80"
+    interval: 1m
+    headers:
+      Host: hub.example.com
+    client:
+      ignore-redirect: true
+    conditions:
+      - "[STATUS] == any(200, 301, 302, 308)"
+
+  - name: "Portal (portal.example.com)"
+    group: "Internal Routes (via Caddy)"
+    url: "http://caddy:80"
+    interval: 1m
+    headers:
+      Host: portal.example.com
+    client:
+      ignore-redirect: true
+    conditions:
+      - "[STATUS] == any(200, 301, 302, 308)"
+
+  # ═══════════════════════════════════════════════════════════
+  # Direct Service Health (bypasses Caddy — is the service up?)
+  # ═══════════════════════════════════════════════════════════
+  - name: "Portainer Direct (:9443)"
+    group: Direct Service Health
+    url: "https://portainer:9443"
+    interval: 2m
+    client:
+      insecure: true
+    conditions:
+      - "[STATUS] == 200"
+
+  - name: "Portal Direct (:8080)"
+    group: Direct Service Health
+    url: "http://portal:8080"
+    interval: 2m
+    conditions:
+      - "[STATUS] == any(200, 302, 404)"
+
+  - name: "AdGuard Direct (:80)"
+    group: Direct Service Health
+    url: "http://adguardhome:80"
+    interval: 2m
+    conditions:
+      - "[STATUS] == 200"
+
+  - name: "Stash Direct (100.74.169.21:9999)"
+    group: Direct Service Health
+    url: "http://100.74.169.21:9999"
+    interval: 2m
+    conditions:
+      - "[STATUS] == 200"
+
+  - name: "Whisparr Direct (100.74.169.21:6969)"
+    group: Direct Service Health
+    url: "http://100.74.169.21:6969"
+    interval: 2m
+    conditions:
+      - "[STATUS] == any(200, 302)"
+
+  - name: "Caddy Alive (http :80)"
+    group: Direct Service Health
+    url: "http://caddy:80"
+    interval: 2m
+    headers:
+      Host: example.com
+    conditions:
+      - "[STATUS] == any(200, 301, 308)"
+
+  # ═══════════════════════════════════════════════════════════
+  # Databases (direct TCP checks)
+  # ═══════════════════════════════════════════════════════════
+  - name: "Nextcloud DB (tcp://100.73.123.69:5432)"
+    group: Databases
+    url: "tcp://100.73.123.69:5432"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: "Nextcloud Cache (tcp://100.73.123.69:6379)"
+    group: Databases
+    url: "tcp://100.73.123.69:6379"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+
+  # ═══════════════════════════════════════════════════════════
+  # Usenet (external provider health)
+  # ═══════════════════════════════════════════════════════════
+  - name: "USBX NNTP (tcp://gpantz.castor.usbx.me:119)"
+    group: Usenet
+    url: "tcp://gpantz.castor.usbx.me:119"
+    interval: 5m
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: "USBX SSL (tcp://gpantz.castor.usbx.me:563)"
+    group: Usenet
+    url: "tcp://gpantz.castor.usbx.me:563"
+    interval: 5m
+    conditions:
+      - "[CONNECTED] == true"
